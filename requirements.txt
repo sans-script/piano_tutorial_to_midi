@@ -1,5 +1,5 @@
-pyside6
-pytube
+pywebview>=6.2,<7
+yt-dlp
 opencv-python
 PyYAML
 mido

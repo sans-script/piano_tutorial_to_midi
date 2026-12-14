@@ -27,8 +27,8 @@ class Note:
 
     @property
     def midi_num(self):
-        print(self.note.value + (2 + self.octave) * 12)
-        return self.note.value + (2 + self.octave) * 12
+        # MIDI note 60 is C4, so the displayed octave must map to that standard.
+        return self.note.value + (1 + self.octave) * 12
 
     def __str__(self):
         return f"{self.note.name}{self.octave}"
@@ -36,7 +36,7 @@ class Note:
 
 class NoteIterator:
     START_NOTE = Notes.C
-    START_OCTAVE = -2
+    START_OCTAVE = -1
     END_OCTAVE = 8
 
     def __init__(self, cyclic=False):

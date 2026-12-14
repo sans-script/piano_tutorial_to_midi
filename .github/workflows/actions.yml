@@ -9,13 +9,16 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     steps:
-    - uses: actions/checkout@v2
-    - uses: actions/setup-python@v2
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
       with:
-        python-version: '3.11'
+        python-version: '3.12'
     - run: pip install -r requirements.txt pyinstaller
-    - run: pyinstaller main.py --onefile
-    - uses: actions/upload-artifact@v2
+    - if: runner.os == 'Linux'
+      run: pip install "pywebview[qt]"
+    - run: python test_color_match.py
+    - run: pyinstaller main.py --name piano-tutorial-to-midi --onefile --windowed --add-data "web:web"
+    - uses: actions/upload-artifact@v4
       with:
         path: dist/*
-        name: ${{ matrix.os }}
+        name: piano-tutorial-to-midi-${{ matrix.os }}

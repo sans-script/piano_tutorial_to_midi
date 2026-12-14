@@ -1,54 +1,89 @@
-## Convert piano tutorials to sheet music
+# Piano Tutorial to MIDI
 
-### The why
-Did you ever see a recorded piano cover of a song that you'd like to learn? Also prefer to read sheet music instead of scrolling through videos looking for the correct notes? Then look no further, this application got you covered :).
+Turn a "falling notes" piano tutorial video (the Synthesia style you see on YouTube) into a MIDI file, with the left and right hands on separate tracks.
 
-However, if an arist sells the sheet music, please consider buying that instead. Making covers is a lot of work and they deserve the reward.
+![Keyboard detected over the video](docs/images/detect-keyboard.png)
 
-A picture says more than a thousand words, so a video must be even better!
-![Alt Text](docs/demo.gif)
+> This is a fork of [evanraalte/piano_tutorial_to_midi](https://github.com/evanraalte/piano_tutorial_to_midi) by Erik van Raalte, who wrote the original idea and converter. This fork replaces the Qt interface with a WebView app and reworks the key detection; see [What changed in this fork](#what-changed-in-this-fork).
 
-### What is it?
-I have to admit, I don't have you fully covered. This tool can be of great help though! It provides a simple interface that helps you convert a youtube video of someone playing a piano tutorial e.g. [the video that I used in the demo](https://www.youtube.com/watch?v=aP2ZCzMQaRs) to a MIDI file. There are tools out there that do this as well, but I think mine has a more user friendly interface. You just follow the steps on the right and you are done!
+## Features
 
-### So what can I do with the MIDI file that your tool produces? 
-Glad that you asked! There is a tool called  MuseScore (https://musescore.org/en) that allows one to import [midi files](https://musescore.org/en/handbook/3/midi-import), and convert them to sheet music. This process is called quantization.
+- Automatic keyboard detection: drag a box over the keys and every white and black key is found, with the first note guessed for you.
+- Left/right hand split by the color of the lit keys (four colors: black and white keys for each hand).
+- Live preview of what is detected while converting, plus a cancel button.
+- Convert the whole video or only a range (set start/end on the timeline).
+- Tempo detected from the notes, or typed in yourself; time signature of your choice.
+- Paste a YouTube link instead of opening a file.
+- Play the resulting MIDI right inside the app.
 
-The flow is therefore:
-1. Find a video that you like and enter the url in the application, then you can download it.
-2. Follow the steps in the tool, and convert the video to a midi file. The steps basically ensure that the tool know where to look for key presses, and which hand is doing the presses.
-3. After conversion, you can import the midi file in MuseScore to generate sheet music. This is not extremely straight forward, as it needs to know how to map the notes to the sheet music. There are many tutorials on this, but experience is also a great teacher!
-4. After you are done, you can print the generated sheets and learn the song :)
+## Install
 
-### Motivation
-I started learning myself piano 3 years ago. My best motivation is to play songs that I like. Unfortunately some contemporary music is not available in sheet music. However, there are some nice folks that play songs and show you the bars (Guitar hero style) on YouTube, which is very useful! I still prefer to read sheet music, as it allows me to read the piece in my own pace, without screens, instead of having to scroll through a video. Unfortunately many people don't make/sell the accompanying sheet music. That is where I figured that I could jump in! There were some tools out there that did something similar, but there was none with a good user interface. Besides, I never did graphical user interfaces myself, so it was a good learning experience!
+You need **Python 3.11 or newer**.
 
-### Running the application
-I have only tested this in Linux (Fedora 36) and [WSL 2.0](https://learn.microsoft.com/en-us/windows/wsl/install) (Ubuntu, with X11 forwarding). Please let me know if you have any issues running the application, and I will look into it!
-
-To run the application on Linux, first install `Python3`, `pip` and the opencv dependencies:
 ```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt install python3 
-sudo apt install python3-pip
-sudo apt install python3-opencv
-sudo apt install libegl1
-```
-Then you can install the required Python packages:
-```bash
-pip3 install -r requirements.txt 
+git clone https://github.com/sans-script/piano_tutorial_to_midi.git
+cd piano_tutorial_to_midi
+python -m venv .venv
 ```
 
-Optionally run it in venv (recommended):
+Activate the virtual environment and install the dependencies:
+
+| System | Activate | Install |
+| --- | --- | --- |
+| Windows (PowerShell) | `.venv\Scripts\Activate.ps1` | `pip install -r requirements.txt` |
+| macOS | `source .venv/bin/activate` | `pip install -r requirements.txt` |
+| Linux | `source .venv/bin/activate` | `pip install -r requirements.txt "pywebview[qt]"` |
+
+Then start the app:
+
 ```bash
-python3 -m pip install virtualenv
-python3 -m virtualenv env
-source env/bin/activate
-python3 -m pip install -r requirements.txt 
+python main.py
 ```
 
-Finally run the application:
-```bash
-python3 main.py
-```
+Notes:
 
+- **Windows** uses the Microsoft Edge WebView2 runtime, which ships with Windows 11. On Windows 10, install it from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) if the window stays blank.
+- **Linux** needs a WebView backend; the Qt one above is the simplest. See the [pywebview docs](https://pywebview.flowrl.com/guide/installation.html) for GTK instead.
+- The app is developed and tested on Windows. macOS and Linux should work through pywebview but have not been tested yet; reports are welcome.
+- YouTube links are downloaded with [yt-dlp](https://github.com/yt-dlp/yt-dlp). If YouTube changes something and downloads start failing, update it with `pip install -U yt-dlp`. Having [Node.js](https://nodejs.org/) installed helps yt-dlp see every video format.
+
+## Usage
+
+Want to try it first? Open [`docs/sample.mp4`](docs/sample.mp4), a short synthetic tutorial made for testing.
+
+1. **Open a video**, or paste a YouTube link in the top bar and press **Load**.
+2. **Keyboard.** Scrub the timeline to a frame where the keyboard is clearly visible, then drag a box from just above the black keys down to the bottom edge of the white keys. The detected keys are painted over the video (white keys in yellow, black keys in magenta), as in the screenshot above.
+3. **First key.** Check the note and octave of the leftmost key. The note is detected; the octave usually needs a look (count the C keys).
+4. **Key colors.** Click one of the four color slots, then click a lit key of that kind in the video. Do this for the left/right hand on a black key and on a white key. If one hand never plays a black key, scrub until it does.
+5. **Export.** Pick the time signature, leave the tempo empty to detect it (or type it), optionally set a range, choose where to save, and press **Convert**.
+
+![Converting with the live detection preview](docs/images/converting.png)
+
+When it finishes you can play the MIDI in the app, or open it in any DAW or notation program (MuseScore, etc.).
+
+![Finished conversion](docs/images/done.png)
+
+### Tips
+
+- If a key is missed during conversion, sample its color again on a frame where that key is lit: glows and gradients make some videos vary a lot between keys.
+- Tempo detection can land on half or double the real tempo (60 vs 120 is genuinely ambiguous from note timing alone). If the bars look wrong in your notation program, type the tempo you expect and convert again. Changing the tempo never moves the notes in time, it only moves the bar lines.
+- Only download and convert videos you have the right to use.
+
+## How it works
+
+1. **Key detection** (`modules/video_analyzer.py`): inside your selection it finds the ivory rows, fits a regular grid to the thin separators between white keys, then finds black keys between them, using the 2-3 black key pattern of an octave to fill in black keys that are lit at that moment.
+2. **Note detection** (`modules/midi_converter.py`): for every frame, the middle of each key is compared in HLS color space with the four sampled colors. A key that matches turns into a `note_on` on that hand's track; when it stops matching, a `note_off`.
+3. **Tempo** (`estimate_bpm`): the note onsets are autocorrelated to find the beat. The MIDI timing is then rescaled to that tempo, so notes stay exactly where they were played.
+
+Run the small color-matching check with `python test_color_match.py`.
+
+## What changed in this fork
+
+- New interface built with [pywebview](https://pywebview.flowrl.com/) (HTML/CSS/JS) instead of PySide6/Qt.
+- Rewritten keyboard detection that adapts to the key size, instead of fixed pixel widths.
+- Color matching fixes (the hue scale bug that made one hand go undetected) and sampling of the key center only.
+- Conversion range, cancel button, tempo detection and editing, YouTube links, live preview, built-in MIDI playback.
+
+## Credits and license
+
+The original project, idea and converter are by [Erik van Raalte](https://github.com/evanraalte), with a contribution from [Rapptz](https://github.com/Rapptz). The original repository does not include a license, so this fork does not add one either. If you want to reuse the code beyond GitHub's forking terms, please ask the original author.

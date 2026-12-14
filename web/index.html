@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Piano Tutorial to MIDI</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <span class="app-name">Piano → MIDI</span>
+      <span id="videoName" class="file-name"></span>
+      <form id="urlForm" class="url-form">
+        <input id="urlInput" type="url" placeholder="Paste a YouTube link" aria-label="YouTube link" spellcheck="false">
+        <button class="button" type="submit">Load</button>
+      </form>
+      <button class="button" id="openVideo">Open video</button>
+    </header>
+
+    <main class="stage">
+      <div class="video-shell">
+        <div id="videoPlaceholder" class="video-placeholder">
+          <button id="openVideoCard" class="button button-primary">Open video</button>
+          <span>mp4, mov, mkv, avi or webm, or paste a YouTube link above</span>
+        </div>
+        <div id="videoStage" class="video-stage hidden">
+          <img id="videoFrame" alt="Video frame">
+          <canvas id="overlay"></canvas>
+        </div>
+      </div>
+      <div class="timeline-row">
+        <span id="currentTime" class="timecode">00:00.00</span>
+        <div class="timeline-track">
+          <div id="rangeMark" class="range-mark hidden"></div>
+          <input id="timeline" type="range" min="0" max="0" value="0" disabled aria-label="Video position">
+        </div>
+        <span id="duration" class="timecode">00:00.00</span>
+      </div>
+      <div class="status-line" role="status" aria-live="polite">
+        <span class="status-dot"></span><span id="statusText">Open a video to start.</span>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <section class="step-panel" data-step="1">
+        <h2><span class="step-num">1</span>Keyboard</h2>
+        <p class="hint">Drag over the keys in the video, from the top of the black keys to the bottom of the white ones.</p>
+        <p id="detectionResult" class="result hidden"></p>
+      </section>
+
+      <section class="step-panel" data-step="2">
+        <h2><span class="step-num">2</span>First key</h2>
+        <div id="noteGrid" class="note-grid" aria-label="First key"></div>
+        <div class="row">
+          <select id="octaveSelect" class="field-select" aria-label="Octave"></select>
+          <strong id="startNotePreview" class="note-preview">—</strong>
+        </div>
+      </section>
+
+      <section class="step-panel" data-step="3">
+        <h2><span class="step-num">3</span>Key colors</h2>
+        <p class="hint">Pick one, then click a lit key of that kind in the video.</p>
+        <div class="color-grid">
+          <span></span><span class="col-head">Left hand</span><span class="col-head">Right hand</span>
+          <span class="row-head">Black</span>
+          <button class="color-sample" data-color="left_black" aria-label="Left hand, black keys"><span class="swatch"></span><span class="sample-check">—</span></button>
+          <button class="color-sample" data-color="right_black" aria-label="Right hand, black keys"><span class="swatch"></span><span class="sample-check">—</span></button>
+          <span class="row-head">White</span>
+          <button class="color-sample" data-color="left_white" aria-label="Left hand, white keys"><span class="swatch"></span><span class="sample-check">—</span></button>
+          <button class="color-sample" data-color="right_white" aria-label="Right hand, white keys"><span class="swatch"></span><span class="sample-check">—</span></button>
+        </div>
+      </section>
+
+      <section class="step-panel" data-step="4">
+        <h2><span class="step-num">4</span>Export</h2>
+        <div class="row">
+          <label class="field-label" for="meterSelect">Time signature</label>
+          <select id="meterSelect" class="field-select field-small">
+            <option>2/2</option><option>2/4</option><option>3/4</option><option selected>4/4</option>
+            <option>5/4</option><option>7/4</option><option>3/8</option><option>5/8</option>
+            <option>6/8</option><option>7/8</option><option>9/8</option><option>12/8</option>
+            <option>2/16</option><option>3/16</option><option>4/16</option><option>5/16</option><option>7/16</option>
+          </select>
+        </div>
+        <div class="row">
+          <label class="field-label" for="bpmInput">Tempo</label>
+          <span class="bpm-field"><input id="bpmInput" type="number" min="20" max="400" step="1" placeholder="Auto"><span>BPM</span></span>
+        </div>
+        <div class="range-block">
+          <div class="row">
+            <span class="field-label">Range</span>
+            <span id="rangeLabel" class="range-label">Whole video</span>
+          </div>
+          <div class="range-buttons">
+            <button id="setStart" class="button" disabled>Set start</button>
+            <button id="setEnd" class="button" disabled>Set end</button>
+            <button id="clearRange" class="button" disabled aria-label="Use the whole video">Reset</button>
+          </div>
+        </div>
+        <button id="chooseOutput" class="button button-wide">Save as…</button>
+        <p id="outputPath" class="path hidden"></p>
+        <label class="check-row"><input id="livePreview" type="checkbox" checked><span>Show detection while converting</span></label>
+        <button id="convertButton" class="button button-primary button-wide" disabled>Convert</button>
+        <button id="cancelButton" class="button button-wide hidden">Cancel</button>
+        <div class="progress-wrap hidden" id="progressWrap">
+          <div class="progress-top"><span id="progressLabel"></span><span id="progressPercent">0%</span></div>
+          <div class="progress-track"><div id="progressFill"></div></div>
+          <p id="noteCounts"></p>
+        </div>
+        <p id="conversionResult" class="result hidden"></p>
+        <div id="scoreActions" class="actions hidden">
+          <button id="playMidi" class="button" disabled>Play</button>
+          <button id="stopMidi" class="button" disabled>Stop</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

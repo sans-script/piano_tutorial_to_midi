@@ -1,34 +1,41 @@
-import sys
-from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QGridLayout
-import logging
+"""Launch the desktop app as a native WebView with a Python processing backend."""
 
-from panels.video_show_panel import VideoShowPanel
+from pathlib import Path
+import logging
+import sys
+
+import webview
+
+from modules.web_backend import WebBackend
+
 
 logging.basicConfig(
-    level=logging.DEBUG,
-    format="%(asctime)s,%(msecs)d %(levelname)-8s [%(filename)s:%(lineno)d] %(message)s",
-    datefmt="%S",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-8s [%(name)s] %(message)s",
 )
 
 
-class MainWindow(QMainWindow):
-    def __init__(self):
-        super(MainWindow, self).__init__()
-
-        self.setWindowTitle("My App")
-
-        layout = QGridLayout()
-        self.video_show_panel = VideoShowPanel()
-        layout.addWidget(self.video_show_panel, 1, 0, 3, 3)
-        widget = QWidget()
-        widget.setLayout(layout)
-        self.setCentralWidget(widget)
+def main() -> int:
+    interface_file = Path(__file__).resolve().parent / "web" / "index.html"
+    backend = WebBackend()
+    window = webview.create_window(
+        "Piano Tutorial to MIDI",
+        url=str(interface_file),
+        js_api=backend,
+        width=1440,
+        height=940,
+        min_size=(760, 620),
+        background_color="#000000",
+        text_select=True,
+    )
+    backend._set_window(window)
+    window.events.closed += backend._shutdown
+    if sys.platform == "win32":
+        webview.start(gui="edgechromium", debug=False)
+    else:
+        webview.start(debug=False)
+    return 0
 
 
 if __name__ == "__main__":
-    app = QApplication(sys.argv)
-
-    window = MainWindow()
-    window.show()
-
-    app.exec()
+    raise SystemExit(main())

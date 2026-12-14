@@ -1,2 +1,8 @@
 __pycache__
 Downloads
+.venv/
+*.log
+config.yaml
+build/
+dist/
+*.spec
