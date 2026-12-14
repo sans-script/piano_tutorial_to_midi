@@ -2,7 +2,7 @@
 
 Turn a "falling notes" piano tutorial video (the Synthesia style you see on YouTube) into a MIDI file, with the left and right hands on separate tracks.
 
-![Keyboard detected over the video](docs/images/detect-keyboard.png)
+![Drag over the keyboard, every key is detected, then sample the hand colors](docs/images/detect.gif)
 
 > This is a fork of [evanraalte/piano_tutorial_to_midi](https://github.com/evanraalte/piano_tutorial_to_midi) by Erik van Raalte, who wrote the original idea and converter. This fork replaces the Qt interface with a WebView app and reworks the key detection; see [What changed in this fork](#what-changed-in-this-fork).
 
@@ -52,12 +52,12 @@ Notes:
 Want to try it first? Open [`docs/sample.mp4`](docs/sample.mp4), a short synthetic tutorial made for testing.
 
 1. **Open a video**, or paste a YouTube link in the top bar and press **Load**.
-2. **Keyboard.** Scrub the timeline to a frame where the keyboard is clearly visible, then drag a box from just above the black keys down to the bottom edge of the white keys. The detected keys are painted over the video (white keys in yellow, black keys in magenta), as in the screenshot above.
+2. **Keyboard.** Scrub the timeline to a frame where the keyboard is clearly visible, then drag a box from just above the black keys down to the bottom edge of the white keys. The detected keys are painted over the video (white keys in yellow, black keys in magenta), as in the animation above.
 3. **First key.** Check the note and octave of the leftmost key. The note is detected; the octave usually needs a look (count the C keys).
 4. **Key colors.** Click one of the four color slots, then click a lit key of that kind in the video. Do this for the left/right hand on a black key and on a white key. If one hand never plays a black key, scrub until it does.
 5. **Export.** Pick the time signature, leave the tempo empty to detect it (or type it), optionally set a range, choose where to save, and press **Convert**.
 
-![Converting with the live detection preview](docs/images/converting.png)
+![Converting with the live detection preview](docs/images/convert.gif)
 
 When it finishes you can play the MIDI in the app, or open it in any DAW or notation program (MuseScore, etc.).
 
