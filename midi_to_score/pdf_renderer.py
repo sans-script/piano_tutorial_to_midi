@@ -178,6 +178,7 @@ def render_pdf(
             "spacingSystem": 13 if musescore_style else 4,
             "spacingLinear": 0.35,
             "spacingNonLinear": 0.45,
+            "minLastJustification": 0.5 if musescore_style else 0.8,
             "systemMaxPerPage": 5 if musescore_style else 0,
             "breaks": "encoded" if (musescore_style and has_encoded_breaks) else "auto",
             "breaksNoWidow": True,
