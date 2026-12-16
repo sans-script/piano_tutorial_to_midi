@@ -148,6 +148,25 @@ class QuantizerTests(unittest.TestCase):
             self.assertIsNotNone(lh_m2_rest)
             self.assertEqual(lh_m2_rest.get("measure"), "yes")
 
+    def test_musicxml_system_and_page_breaks_every_five(self):
+        # 55 bars with 5 bars/system and 5 systems/page -> 11 systems, page break at bars 26 and 51.
+        events = [
+            NoteEvent(i * 3.0, i * 3.0 + 1.0, 67, 60, "right")
+            for i in range(55)
+        ]
+        quantized = quantize_events(events, grid_bpm=60.0, t0=0.0, grid_step_beats=0.5)
+        with tempfile.TemporaryDirectory() as tmp:
+            xml_path = Path(tmp) / "breaks.musicxml"
+            export_musicxml(
+                quantized, xml_path, bpm=105.0, time_signature=(3, 4),
+                bars_per_system=5, systems_per_page=5,
+            )
+            root = ET.parse(xml_path).getroot()
+            new_sys = [int(m.get("number")) for m in root.findall("./part[@id='P1']/measure") if m.find("print[@new-system='yes']") is not None]
+            new_pg = [int(m.get("number")) for m in root.findall("./part[@id='P1']/measure") if m.find("print[@new-page='yes']") is not None]
+            self.assertEqual(new_sys, [6, 11, 16, 21, 31, 36, 41, 46])
+            self.assertEqual(new_pg, [26, 51])
+
 
 if __name__ == "__main__":
     unittest.main()

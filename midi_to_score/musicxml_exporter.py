@@ -81,6 +81,40 @@ def _accidental_text(alter: int) -> str:
     return {1: "sharp", -1: "flat", 0: "natural"}.get(alter, "natural")
 
 
+def _compute_breaks(
+    total_bars: int,
+    bars_per_system: int | None,
+    systems_per_page: int | None = 5,
+) -> tuple[set[int], set[int]]:
+    """Return (new_system_bars, new_page_bars) as 0-based measure indices."""
+    if not bars_per_system or bars_per_system <= 0 or total_bars <= bars_per_system:
+        return set(), set()
+    counts: list[int] = []
+    remaining = total_bars
+    while remaining > 0:
+        if remaining <= bars_per_system:
+            counts.append(remaining)
+            break
+        counts.append(bars_per_system)
+        remaining -= bars_per_system
+    # Avoid a tiny 1-2 bar orphan system by balancing the last two systems.
+    if len(counts) >= 2 and counts[-1] < min(3, bars_per_system):
+        combined = counts[-2] + counts[-1]
+        counts[-2] = (combined + 1) // 2
+        counts[-1] = combined - counts[-2]
+
+    system_starts: set[int] = set()
+    page_starts: set[int] = set()
+    cursor = 0
+    for sys_idx, count in enumerate(counts[:-1], start=1):
+        cursor += count
+        if systems_per_page and systems_per_page > 0 and sys_idx % systems_per_page == 0:
+            page_starts.add(cursor)
+        else:
+            system_starts.add(cursor)
+    return system_starts, page_starts
+
+
 def _build_part_xml(
     part_id: str,
     events: list[QuantizedEvent],
@@ -90,6 +124,8 @@ def _build_part_xml(
     fifths: int,
     display_bpm: float,
     is_left_hand: bool,
+    system_starts: set[int] | None = None,
+    page_starts: set[int] | None = None,
 ) -> ET.Element:
     part_el = ET.Element("part", {"id": part_id})
     key_alters = _key_signature_alters(fifths)
@@ -120,6 +156,10 @@ def _build_part_xml(
 
     for bar_idx in range(total_bars):
         m_el = ET.SubElement(part_el, "measure", {"number": str(bar_idx + 1)})
+        if page_starts and bar_idx in page_starts:
+            ET.SubElement(m_el, "print", {"new-page": "yes"})
+        elif system_starts and bar_idx in system_starts:
+            ET.SubElement(m_el, "print", {"new-system": "yes"})
         if bar_idx == 0:
             attrs = ET.SubElement(m_el, "attributes")
             ET.SubElement(attrs, "divisions").text = str(DIVISIONS)
@@ -263,6 +303,8 @@ def export_musicxml(
     composer: str = "",
     arranger: str = "",
     no_first_indent: bool = True,
+    bars_per_system: int | None = 5,
+    systems_per_page: int | None = 5,
 ) -> Path:
     """Export quantized events as a clean two-staff piano MusicXML 4.0 document."""
     out = Path(output_path)
@@ -272,6 +314,7 @@ def export_musicxml(
     else:
         max_beat = float(bar_beats)
     total_bars = max(1, math.ceil(Fraction(max_beat).limit_denominator(16) / bar_beats))
+    system_starts, page_starts = _compute_breaks(total_bars, bars_per_system, systems_per_page)
 
     root = ET.Element("score-partwise", {"version": "4.0"})
 
@@ -349,10 +392,16 @@ def export_musicxml(
     rh_events = [e for e in quantized if e.hand == "right"]
     lh_events = [e for e in quantized if e.hand == "left"]
     root.append(
-        _build_part_xml("P1", rh_events, total_bars, bar_beats, time_signature, fifths, bpm, is_left_hand=False)
+        _build_part_xml(
+            "P1", rh_events, total_bars, bar_beats, time_signature, fifths, bpm,
+            is_left_hand=False, system_starts=system_starts, page_starts=page_starts,
+        )
     )
     root.append(
-        _build_part_xml("P2", lh_events, total_bars, bar_beats, time_signature, fifths, bpm, is_left_hand=True)
+        _build_part_xml(
+            "P2", lh_events, total_bars, bar_beats, time_signature, fifths, bpm,
+            is_left_hand=True, system_starts=system_starts, page_starts=page_starts,
+        )
     )
 
     ET.indent(root, space="  ")

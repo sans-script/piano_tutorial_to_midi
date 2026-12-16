@@ -80,6 +80,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--arranger", default=None, help="Arranger credit.")
     parser.add_argument("--youtube-url", default=None, help="Optional YouTube URL to populate title and author.")
     parser.add_argument(
+        "--bars-per-system",
+        type=int,
+        default=5,
+        help="Measures per system for consistent bar widths (0 for automatic, default: 5).",
+    )
+    parser.add_argument(
         "--indent-first-system",
         action="store_true",
         help="Keep default first-system indentation and staff labels (disabled by default).",
@@ -142,23 +148,25 @@ def main(argv: list[str] | None = None) -> int:
             time_signature=time_signature,
             fifths=fifths,
             title=title,
-            subtitle=args.subtitle,
+            subtitle=args.subtitle.replace("\\n", "\n"),
             composer=composer,
             arranger=arranger,
             no_first_indent=not args.indent_first_system,
+            bars_per_system=args.bars_per_system or None,
         )
         print(f"Saved MusicXML: {target_xml} (fifths={fifths:+d}, indent={args.indent_first_system})")
 
         if args.pdf_out is not None:
-            from midi_to_score.pdf_renderer import render_pdf
+            from midi_to_score.pdf_renderer import _format_author_lines, render_pdf
 
-            author = " · ".join(part for part in (composer, arranger) if part)
+            author_lines = _format_author_lines(composer, arranger)
             render_pdf(
                 target_xml,
                 args.pdf_out,
                 title=title,
-                subtitle=args.subtitle,
-                author=author,
+                subtitle=args.subtitle.replace("\\n", "\n"),
+                author="\n".join(author_lines),
+                bars_per_system=args.bars_per_system or None,
             )
             print(f"Saved PDF: {args.pdf_out}")
 

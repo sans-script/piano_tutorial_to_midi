@@ -25,14 +25,31 @@ def _find_browser() -> str | None:
     return None
 
 
+def _format_author_lines(composer: str, arranger: str) -> list[str]:
+    lines: list[str] = []
+    if composer:
+        c = composer.strip()
+        lines.append(c if c.lower().startswith("music by") else f"Music by {c}")
+    if arranger:
+        a = arranger.strip()
+        if a.lower().startswith("arranged by"):
+            lines.append(a)
+        elif a.lower().startswith("arr."):
+            lines.append("Arranged by " + a[4:].strip())
+        else:
+            lines.append(f"Arranged by {a}")
+    return lines
+
+
 def render_pdf(
     musicxml_path: str | Path,
     pdf_path: str | Path,
     title: str = "Piano Score",
     subtitle: str = "",
     author: str = "",
-    scale: int = 39,
+    scale: int = 40,
     musescore_style: bool = True,
+    bars_per_system: int | None = 5,
 ) -> Path:
     """Render a MusicXML file to an A4 PDF via Verovio (Leland font) and headless Edge/Chrome."""
     try:
@@ -49,42 +66,54 @@ def render_pdf(
     import html as html_lib
     import xml.etree.ElementTree as ET
 
-    # Pull title/subtitle/author from MusicXML when not explicitly passed.
-    if musescore_style:
-        try:
-            root = ET.parse(str(musicxml_path)).getroot()
+    has_encoded_breaks = False
+    author_lines: list[str] = [line.strip() for line in author.splitlines() if line.strip()] if author else []
+
+    try:
+        root = ET.parse(str(musicxml_path)).getroot()
+        has_encoded_breaks = (
+            root.find(".//print[@new-system='yes']") is not None
+            or root.find(".//print[@new-page='yes']") is not None
+        )
+        if musescore_style:
             if title == "Piano Score":
                 wt = root.findtext("./work/work-title") or root.findtext("./movement-title")
                 if wt:
                     title = wt.strip()
             if not subtitle:
-                for cr in root.findall("./credit"):
-                    if cr.findtext("credit-type") == "subtitle":
-                        sub_txt = cr.findtext("credit-words")
-                        if sub_txt:
-                            subtitle = sub_txt.strip()
-                            break
-            if not author:
+                subs = [
+                    cr.findtext("credit-words").strip()
+                    for cr in root.findall("./credit")
+                    if cr.findtext("credit-type") == "subtitle" and cr.findtext("credit-words")
+                ]
+                if subs:
+                    subtitle = "\n".join(subs)
+            if not author_lines:
                 comp = root.findtext("./identification/creator[@type='composer']") or ""
                 arr = root.findtext("./identification/creator[@type='arranger']") or ""
-                author = " · ".join(part.strip() for part in (comp, arr) if part and part.strip())
-        except Exception:
-            pass
+                author_lines = _format_author_lines(comp, arr)
+    except Exception:
+        pass
+
+    subtitle_lines = [line.strip() for line in subtitle.splitlines() if line.strip()] if subtitle else []
 
     tk = verovio.toolkit()
     tk.setOptions(
         {
             "font": "Leland" if musescore_style else "Leipzig",
             "pageWidth": 2100,
-            "pageHeight": 2740 if musescore_style else 2970,
-            "pageMarginLeft": 110,
-            "pageMarginRight": 110,
-            "pageMarginTop": 60 if musescore_style else 100,
-            "pageMarginBottom": 80,
+            "pageHeight": 2440 if musescore_style else 2970,
+            "pageMarginLeft": 120,
+            "pageMarginRight": 120,
+            "pageMarginTop": 35 if musescore_style else 100,
+            "pageMarginBottom": 50,
             "scale": scale,
-            "spacingSystem": 8 if musescore_style else 4,
-            "spacingStaff": 12,
-            "breaks": "auto",
+            "spacingStaff": 10,
+            "spacingSystem": 13 if musescore_style else 4,
+            "spacingLinear": 0.35,
+            "spacingNonLinear": 0.45,
+            "systemMaxPerPage": 5 if musescore_style else 0,
+            "breaks": "encoded" if (musescore_style and has_encoded_breaks) else "auto",
             "breaksNoWidow": True,
             "adjustPageHeight": False,
             "header": "none" if musescore_style else "auto",
@@ -99,11 +128,17 @@ def render_pdf(
         svg = tk.renderToSVG(page)
         if musescore_style:
             if page == 1:
+                sub_html = "".join(
+                    f'<div class="ms-subtitle">{html_lib.escape(line)}</div>' for line in subtitle_lines
+                )
+                auth_html = "".join(
+                    f'<div class="ms-author-line">{html_lib.escape(line)}</div>' for line in author_lines
+                )
                 header_html = (
                     '<div class="ms-header">'
                     f'<div class="ms-title">{html_lib.escape(title)}</div>'
-                    + (f'<div class="ms-subtitle">{html_lib.escape(subtitle)}</div>' if subtitle else "")
-                    + (f'<div class="ms-author">{html_lib.escape(author)}</div>' if author else "")
+                    + sub_html
+                    + (f'<div class="ms-author">{auth_html}</div>' if auth_html else "")
                     + "</div>"
                 )
             else:
@@ -113,6 +148,8 @@ def render_pdf(
         else:
             svg_divs.append(f'<div class="page">{svg}</div>')
 
+    # Keep 1 Verovio unit == 0.1 mm so left/right staff barlines (120 units = 12 mm)
+    # align flush with the header and author block.
     html = (
         "<!DOCTYPE html><html><head><meta charset='utf-8'><style>"
         "@page { size: A4 portrait; margin: 0; }"
@@ -121,16 +158,18 @@ def render_pdf(
         ".page { width: 210mm; height: 297mm; page-break-after: always; overflow: hidden; "
         "box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; }"
         ".page:last-child { page-break-after: auto; }"
-        ".ms-page { padding: 11mm 0 8mm 0; }"
-        ".ms-header { padding: 2mm 11mm 1mm 11mm; flex: 0 0 auto; }"
-        ".ms-title { text-align: center; font-size: 22pt; font-weight: 400; line-height: 1.15; margin: 0; }"
-        ".ms-subtitle { text-align: center; font-size: 11.5pt; font-weight: 400; line-height: 1.25; margin-top: 1.5mm; }"
-        ".ms-author { text-align: right; font-size: 10pt; font-weight: 400; line-height: 1.2; margin-top: 2mm; }"
-        ".ms-pagenum { padding: 0 11mm 1mm 11mm; font-size: 10.5pt; font-weight: 700; flex: 0 0 auto; }"
+        ".ms-page { padding: 11mm 0 6mm 0; }"
+        ".ms-header { padding: 0 12mm 1.5mm 12mm; flex: 0 0 auto; }"
+        ".ms-title { text-align: center; font-size: 21pt; font-weight: 400; line-height: 1.15; margin: 0; }"
+        ".ms-subtitle { text-align: center; font-size: 11.5pt; font-weight: 400; line-height: 1.28; margin-top: 0.8mm; }"
+        ".ms-author { text-align: right; font-size: 9.8pt; font-weight: 400; line-height: 1.25; margin-top: 2mm; }"
+        ".ms-author-line { margin: 0; }"
+        ".ms-pagenum { padding: 0 12mm 1.5mm 12mm; font-size: 10.5pt; font-weight: 700; flex: 0 0 auto; }"
         ".ms-pagenum-left { text-align: left; }"
         ".ms-pagenum-right { text-align: right; }"
-        ".ms-music { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; justify-content: center; }"
-        ".page svg { width: 100%; height: 100%; display: block; }"
+        ".ms-music { flex: 1 1 auto; width: 210mm; min-height: 0; overflow: hidden; }"
+        ".ms-music svg { width: 210mm; height: 244mm; display: block; }"
+        "g.tempo tspan { font-size: 320px !important; }"
         f"</style></head><body>{''.join(svg_divs)}</body></html>"
     )
 
