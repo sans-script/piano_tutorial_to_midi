@@ -37,6 +37,17 @@ class QuantizerTests(unittest.TestCase):
         self.assertAlmostEqual(fitted_bpm, 77.5, delta=0.05)
         self.assertAlmostEqual(fitted_t0, t0, delta=0.02)
 
+    def test_fit_beat_grid_supports_3_4_waltz_bars(self):
+        # 1 bar of 3/4 at 90 BPM = 2.000s -> must recover 90.0 BPM (3 beats/chord), not 60.0 BPM.
+        period = 2.0
+        events = [
+            NoteEvent(2.0 + i * period, 2.0 + (i + 1) * period - 0.02, 50, 60, "left")
+            for i in range(12)
+        ]
+        fitted_bpm, fitted_t0 = fit_beat_grid(events, fallback_bpm=90.0)
+        self.assertAlmostEqual(fitted_bpm, 90.0, delta=0.05)
+        self.assertAlmostEqual(fitted_t0, 2.0, delta=0.02)
+
     def test_transpose_and_quantize_closes_blink_gaps(self):
         # Two repeated right-hand G4 notes separated by a 2-frame (33 ms) Synthesia blink gap at 77.5 BPM.
         beat_sec = 60.0 / 77.5
@@ -115,6 +126,27 @@ class QuantizerTests(unittest.TestCase):
 
             rh_accidentals = [n.findtext("accidental") for n in root.findall("./part[@id='P1']//note[pitch]")]
             self.assertEqual(rh_accidentals, [None, None, "natural"])
+
+    def test_musicxml_beams_eighth_pairs_and_whole_bar_rests(self):
+        # 4 eighth notes in bar 1 RH, bar 2 RH has notes while bar 2 LH is empty (needs measure rest).
+        events = [
+            NoteEvent(0.0, 0.45, 78, 60, "right"),
+            NoteEvent(0.5, 0.95, 73, 60, "right"),
+            NoteEvent(1.0, 1.45, 78, 60, "right"),
+            NoteEvent(1.5, 1.95, 73, 60, "right"),
+            NoteEvent(3.0, 4.0, 74, 60, "right"),
+            NoteEvent(0.0, 2.9, 50, 60, "left"),
+        ]
+        quantized = quantize_events(events, grid_bpm=60.0, t0=0.0, grid_step_beats=0.5)
+        with tempfile.TemporaryDirectory() as tmp:
+            xml_path = Path(tmp) / "waltz.musicxml"
+            export_musicxml(quantized, xml_path, bpm=105.0, time_signature=(3, 4), fifths=2)
+            root = ET.parse(xml_path).getroot()
+            beams = [b.text for b in root.findall("./part[@id='P1']/measure[@number='1']//beam")]
+            self.assertEqual(beams, ["begin", "end", "begin", "end"])
+            lh_m2_rest = root.find("./part[@id='P2']/measure[@number='2']/note/rest")
+            self.assertIsNotNone(lh_m2_rest)
+            self.assertEqual(lh_m2_rest.get("measure"), "yes")
 
 
 if __name__ == "__main__":

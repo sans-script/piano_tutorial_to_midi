@@ -211,9 +211,9 @@ def fit_beat_grid(
     if slope <= 0:
         return fallback_bpm, first_note_sec
 
-    # Map chord period to beats: choose 1, 2, or 4 beats per chord closest to fallback_bpm.
+    # Map chord period to beats: support 1, 2, 3 (e.g. 3/4 waltz), or 4 beats per chord.
     candidates = []
-    for beats_per_chord in (1.0, 2.0, 4.0):
+    for beats_per_chord in (1.0, 2.0, 3.0, 4.0):
         cand_bpm = 60.0 * beats_per_chord / float(slope)
         if 40.0 <= cand_bpm <= 220.0:
             candidates.append((abs(cand_bpm - fallback_bpm), cand_bpm))

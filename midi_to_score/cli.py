@@ -56,6 +56,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Display/export BPM (defaults to the fitted grid BPM).",
     )
     parser.add_argument(
+        "--time-signature",
+        default=None,
+        help="Override MIDI time signature, e.g. 3/4 or 4/4 (defaults to input MIDI meter).",
+    )
+    parser.add_argument(
         "--grid-step",
         type=float,
         default=0.25,
@@ -87,6 +92,15 @@ def main(argv: list[str] | None = None) -> int:
     events, file_bpm, time_signature = extract_note_events(args.input_midi)
     if not events:
         raise SystemExit(f"No note events found in {args.input_midi}")
+
+    if args.time_signature:
+        try:
+            num, den = (int(part) for part in args.time_signature.split("/", 1))
+            if num <= 0 or den <= 0:
+                raise ValueError
+            time_signature = (num, den)
+        except ValueError as exc:
+            raise SystemExit(f"Invalid --time-signature '{args.time_signature}', expected e.g. 3/4.") from exc
 
     if args.transpose:
         events = transpose_events(events, args.transpose)
@@ -138,7 +152,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.pdf_out is not None:
             from midi_to_score.pdf_renderer import render_pdf
 
-            render_pdf(target_xml, args.pdf_out, title=title)
+            author = " · ".join(part for part in (composer, arranger) if part)
+            render_pdf(
+                target_xml,
+                args.pdf_out,
+                title=title,
+                subtitle=args.subtitle,
+                author=author,
+            )
             print(f"Saved PDF: {args.pdf_out}")
 
     return 0

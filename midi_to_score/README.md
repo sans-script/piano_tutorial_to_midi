@@ -20,11 +20,12 @@ When extracting MIDI frame-by-frame from a 60 fps piano tutorial video, raw outp
 - **Rhythmic quantization (`quantize_events`):** Snaps onsets and durations to a clean grid (default `0.25` beat = 16th note), closes short Synthesia key-blink gaps, and keeps genuine rests intact.
 - **Clean quantized MIDI (`--midi-out`):** Writes a Type-1 MIDI file (`Right hand` / `Left hand`) that imports cleanly even into MuseScore 4.
 - **Pure-Python MusicXML 4.0 export (`--musicxml-out`):**
-  - Treble + Bass piano grand staff (`brace`), inferred key signature, and bar-scoped accidental tracking (no redundant naturals).
+  - Treble + Bass piano grand staff (`brace`), inferred key signature, beat-grouped beams, whole-measure rests, and bar-scoped accidental tracking (no redundant naturals).
   - Automatic barline splitting with proper `<tie>` / `<tied>` notation.
   - Zero first-system indentation (`left-margin = 0`, hidden `part-name`) by default.
+  - Supports `--time-signature` override (e.g. `3/4`) and `--grid-bpm` separation from display `--bpm`.
   - Populates title, subtitle, composer, and arranger directly or from a YouTube tutorial link (`--youtube-url`).
-- **Optional A4 PDF engraving (`--pdf-out`):** Renders MusicXML to PDF via `verovio` and headless Edge/Chrome (if `verovio` is installed).
+- **Optional MuseScore-style A4 PDF engraving (`--pdf-out`):** Renders MusicXML to PDF via `verovio` (using the `Leland` music font, centered title/subtitle, right-aligned author, and alternating top page numbers) and headless Edge/Chrome (if `verovio` is installed).
 
 ## Usage
 
