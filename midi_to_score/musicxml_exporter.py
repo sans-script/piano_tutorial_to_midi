@@ -97,8 +97,12 @@ def _compute_breaks(
             break
         counts.append(bars_per_system)
         remaining -= bars_per_system
-    # Avoid a tiny 1-2 bar orphan system by balancing the last two systems.
-    if len(counts) >= 2 and counts[-1] < min(3, bars_per_system):
+    # Avoid a 1-2 bar orphan system: fold a single leftover bar into the previous
+    # system (e.g. 5+1 -> 6) and split a 2-bar remainder evenly (e.g. 5+2 -> 4+3).
+    if len(counts) >= 2 and counts[-1] == 1:
+        last = counts.pop()
+        counts[-1] += last
+    elif len(counts) >= 2 and counts[-1] < min(3, bars_per_system):
         combined = counts[-2] + counts[-1]
         counts[-2] = (combined + 1) // 2
         counts[-1] = combined - counts[-2]
