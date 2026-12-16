@@ -4,9 +4,75 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
+
+
+_SVG_NS = "http://www.w3.org/2000/svg"
+_XLINK_NS = "http://www.w3.org/1999/xlink"
+
+
+def _extend_final_measure_to_margin(svg: str, default_right_x: int = 18600) -> str:
+    """Extend only the trailing staff lines and final barline of the last measure to the right margin.
+
+    This preserves natural note spacing across all measures while visually aligning
+    the last system with the rest of the page.
+    """
+    ET.register_namespace("", _SVG_NS)
+    ET.register_namespace("xlink", _XLINK_NS)
+    root = ET.fromstring(svg)
+    ns = {"s": _SVG_NS}
+    systems = root.findall(".//s:g[@class='system']", ns)
+    if not systems:
+        return svg
+
+    def _staff_end_x(measure_el: ET.Element) -> int | None:
+        ends: list[int] = []
+        for staff in measure_el.findall("./s:g[@class='staff']", ns):
+            for path in staff.findall("./s:path", ns):
+                m = re.match(r"^M\d+\s+\d+\s+L(\d+)\s+\d+$", path.get("d", ""))
+                if m:
+                    ends.append(int(m.group(1)))
+        return max(ends) if ends else None
+
+    target_x = default_right_x
+    if len(systems) > 1:
+        upper_ends = []
+        for sys_el in systems[:-1]:
+            measures = sys_el.findall("./s:g[@class='measure']", ns)
+            if measures:
+                end = _staff_end_x(measures[-1])
+                if end is not None:
+                    upper_ends.append(end)
+        if upper_ends:
+            target_x = max(upper_ends)
+
+    last_measures = systems[-1].findall("./s:g[@class='measure']", ns)
+    if not last_measures:
+        return svg
+    last_m = last_measures[-1]
+    cur_end = _staff_end_x(last_m)
+    if cur_end is None or target_x - cur_end <= 50:
+        return svg
+
+    dx = target_x - cur_end
+    for staff in last_m.findall("./s:g[@class='staff']", ns):
+        for path in staff.findall("./s:path", ns):
+            d = path.get("d", "")
+            m = re.match(r"^(M\d+\s+\d+\s+L)\d+(\s+\d+)$", d)
+            if m:
+                path.set("d", f"{m.group(1)}{target_x}{m.group(2)}")
+
+    barlines = last_m.findall("./s:g[@class='barLine']", ns)
+    if barlines:
+        bl = barlines[-1]
+        prev_tf = bl.get("transform", "").strip()
+        bl.set("transform", f"translate({dx}, 0) {prev_tf}".strip())
+
+    return ET.tostring(root, encoding="unicode")
 
 
 def _find_browser() -> str | None:
@@ -126,6 +192,8 @@ def render_pdf(
     svg_divs = []
     for page in range(1, pages + 1):
         svg = tk.renderToSVG(page)
+        if musescore_style and page == pages:
+            svg = _extend_final_measure_to_margin(svg, default_right_x=21000 - 2400)
         if musescore_style:
             if page == 1:
                 sub_html = "".join(

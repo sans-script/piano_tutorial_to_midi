@@ -167,6 +167,40 @@ class QuantizerTests(unittest.TestCase):
             self.assertEqual(new_sys, [6, 11, 16, 21, 31, 36, 41, 46])
             self.assertEqual(new_pg, [26, 51])
 
+        # 56 bars with 5/system -> folds bar 56 into the 11th system (bars 51..56), no 1-bar orphan.
+        events_56 = [NoteEvent(i * 3.0, i * 3.0 + 1.0, 67, 60, "right") for i in range(56)]
+        q56 = quantize_events(events_56, grid_bpm=60.0, t0=0.0, grid_step_beats=0.5)
+        with tempfile.TemporaryDirectory() as tmp:
+            xml56 = Path(tmp) / "breaks56.musicxml"
+            export_musicxml(q56, xml56, bpm=105.0, time_signature=(3, 4), bars_per_system=5, systems_per_page=5)
+            root56 = ET.parse(xml56).getroot()
+            new_sys56 = [int(m.get("number")) for m in root56.findall("./part[@id='P1']/measure") if m.find("print[@new-system='yes']") is not None]
+            new_pg56 = [int(m.get("number")) for m in root56.findall("./part[@id='P1']/measure") if m.find("print[@new-page='yes']") is not None]
+            self.assertEqual(new_sys56, [6, 11, 16, 21, 31, 36, 41, 46])
+            self.assertEqual(new_pg56, [26, 51])
+
+    def test_extend_final_measure_to_margin_preserves_notes(self):
+        from midi_to_score.pdf_renderer import _extend_final_measure_to_margin
+
+        sample_svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21000 24400">'
+            '<g class="system"><g class="measure"><g class="staff">'
+            '<path d="M14000 450 L18603 450"/>'
+            '</g></g></g>'
+            '<g class="system"><g class="measure" id="last"><g class="staff">'
+            '<path d="M11353 9270 L12398 9270"/>'
+            '<g class="layer"><g class="note" id="n1"/></g>'
+            '</g><g class="barLine"><path d="M12353 9270 L12353 9990"/></g></g></g>'
+            "</svg>"
+        )
+        out = _extend_final_measure_to_margin(sample_svg)
+        root = ET.fromstring(out)
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        last_m = root.findall(".//s:g[@class='system']", ns)[-1].find("./s:g[@class='measure']", ns)
+        self.assertEqual(last_m.find("./s:g[@class='staff']/s:path", ns).get("d"), "M11353 9270 L18603 9270")
+        self.assertEqual(last_m.find("./s:g[@class='barLine']", ns).get("transform"), "translate(6205, 0)")
+        self.assertIsNotNone(last_m.find(".//s:g[@id='n1']", ns))
+
 
 if __name__ == "__main__":
     unittest.main()
